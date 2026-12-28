@@ -176,8 +176,9 @@ function coerceValueWithType(raw, typeHint) {
     case 'null':
       return null;
     case CSV_TYPE_EMPTY_ARRAY:
+      return [];
     case CSV_TYPE_EMPTY_OBJECT:
-      return '__skip__';
+      return {};
     default:
       return coerceValue(s);
   }
@@ -230,9 +231,6 @@ function csvToJson(csvText) {
     const { path, value: raw, type: tipo } = pickCsvRowFields(row);
     if (!path || path.trim() === '') continue;
 
-    // Sentinel legacy (due colonne): contenitori vuoti segnati solo nel valore
-    if (raw === '[]' || raw === '{}') continue;
-
     try {
       let coerced;
       if (tipo && String(tipo).trim() !== '') {
@@ -240,7 +238,6 @@ function csvToJson(csvText) {
       } else {
         coerced = coerceValue(raw == null ? '' : String(raw));
       }
-      if (coerced === '__skip__') continue;
       setNestedValue(obj, parsePath(path), coerced);
     } catch (e) {
       errors.push(`Percorso non valido: "${path}": ${e.message}`);
@@ -321,11 +318,14 @@ function setNestedValue(obj, parts, value) {
 /**
  * Attempt to coerce a string value to an appropriate JS type.
  * 'true'/'false' → boolean, numeric strings → number, else string.
+ * '[]'/'{}' → contenitore vuoto: nei file a due colonne è segnato solo nel valore.
  */
 function coerceValue(raw) {
   if (raw === 'true')  return true;
   if (raw === 'false') return false;
   if (raw === '')      return '';
+  if (raw === '[]')    return [];
+  if (raw === '{}')    return {};
   const num = Number(raw);
   if (!isNaN(num) && raw.trim() !== '') return num;
   return raw;
