@@ -1110,4 +1110,39 @@ test.describe('Functional webforms coverage from manifest', () => {
     ]);
     await csvDownload.saveAs(testInfo.outputPath('bozze-export.csv'));
   });
+
+  for (const { header, rows } of [
+    {
+      header: 'percorso;tipo_dato;valore',
+      rows: ['assistenza.testi informativi;array_vuoto;[]', 'assistenza.faq;oggetto_vuoto;{}']
+    },
+    {
+      header: 'path,value',
+      rows: ['assistenza.testi informativi,[]', 'assistenza.faq,{}']
+    }
+  ]) {
+    test(`CSV import keeps empty arrays and objects (${header})`, async ({ page }, testInfo) => {
+      await page.goto('/index.html#bozze');
+
+      const csvPath = testInfo.outputPath('empty-containers.csv');
+      fs.writeFileSync(csvPath, [header, ...rows].join('\r\n'), 'utf8');
+
+      const [csvChooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.click('#btn-import-csv')
+      ]);
+      await csvChooser.setFiles(csvPath);
+      await expect(page.locator('#form-list .bozza-card')).toHaveCount(1);
+
+      const [jsonDownload] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('#form-list [data-action="export-json"]').first().click()
+      ]);
+      const jsonPath = testInfo.outputPath('empty-containers.json');
+      await jsonDownload.saveAs(jsonPath);
+      expect(JSON.parse(fs.readFileSync(jsonPath, 'utf8'))).toEqual({
+        assistenza: { 'testi informativi': [], faq: {} }
+      });
+    });
+  }
 });
